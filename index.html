@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Music Listening</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         display: flex; align-items: center; justify-content: center; min-height: 100vh;
+         margin: 0; background: #fafafa; color: #222; }
+  .box { max-width: 420px; padding: 2rem; text-align: center; }
+  .spin { width: 28px; height: 28px; border: 3px solid #ddd; border-top-color: #555;
+          border-radius: 50%; margin: 0 auto 1rem; animation: s 0.9s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  button { margin-top: 1rem; padding: 0.6rem 1.2rem; font-size: 1rem; border: 0;
+           border-radius: 6px; background: #222; color: #fff; cursor: pointer; display: none; }
+  small { display: block; margin-top: 1rem; color: #999; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="spin" id="spin"></div>
+  <p id="msg">Loading the study…</p>
+  <button id="retry" onclick="start()">Try again</button>
+  <small id="detail"></small>
+</div>
+<script>
+  // v2: router URL below must be the /exec URL of the web app deployed with access "Anyone"
+  var ROUTER = "https://script.google.com/macros/s/AKfycbw1Fn31qGHsxyj0AjOfXqVmQygWyrlfysLHj26CEhf6YFwRubVnBMMG5cNZMtDOEZtm/exec";
+  var KEY = "music_listening_assignment";
+  var msg = document.getElementById("msg"), spin = document.getElementById("spin"),
+      retry = document.getElementById("retry"), detail = document.getElementById("detail");
+
+  function go(url) { window.location.replace(url); }
+  function fail(text, why) {
+    spin.style.display = "none"; retry.style.display = "inline-block";
+    msg.textContent = text; detail.textContent = why || "";
+  }
+
+  function start() {
+    spin.style.display = "block"; retry.style.display = "none";
+    msg.textContent = "Loading the study…"; detail.textContent = "";
+
+    // same browser reopening the link goes back to the same list
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved) { go(saved); return; }
+
+    fetch(ROUTER + "?t=" + Date.now(), { method: "GET", redirect: "follow", cache: "no-store" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("router HTTP " + r.status);
+        return r.text();
+      })
+      .then(function (txt) {
+        var d;
+        try { d = JSON.parse(txt); }
+        catch (e) { throw new Error("router did not return JSON (access not set to Anyone?)"); }
+        if (d.url) {
+          try { localStorage.setItem(KEY, d.url); } catch (e) {}
+          go(d.url);
+        } else if (d.full) {
+          spin.style.display = "none";
+          msg.textContent = "Thank you for your interest. The study has now reached the number of participants it needs.";
+        } else {
+          throw new Error("unexpected router reply");
+        }
+      })
+      .catch(function (err) {
+        fail("Something went wrong while loading the study. Please try again.", String(err.message || err));
+      });
+  }
+  start();
+</script>
+</body>
+</html>
